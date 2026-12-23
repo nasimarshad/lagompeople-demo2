@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lagompeople — Interactive Reconciliation Demo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #F8FAFC; color: #1B365D; }
+    .badge-ok { background-color: #E6F4F1; color: #2D6A62; }
+    .badge-warn { background-color: #FEF3C7; color: #92400E; }
+    .badge-err { background-color: #FEE2E2; color: #991B1B; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Top Navigation -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-[#1B365D] flex items-center justify-center text-white font-bold text-sm">L</div>
+        <span class="font-bold text-lg tracking-tight text-[#1B365D]">Lagompeople</span>
+        <span class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#4A777A]/10 text-[#4A777A]">
+          Interactive Demo · GDPR-Safe Mock Data
+        </span>
+      </div>
+      <div class="flex items-center gap-3">
+        <a href="https://nasimarshad.github.io/lagompeople-landing/" target="_blank" class="text-sm font-medium text-slate-600 hover:text-[#1B365D]">
+          Back to Landing
+        </a>
+        <button id="runScanBtn" class="px-4 py-2 rounded-lg bg-[#1B365D] hover:bg-[#142947] text-white text-sm font-medium transition cursor-pointer">
+          Run Reconciliation
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+
+    <!-- Scenario Banner -->
+    <section class="bg-white border border-slate-200 rounded-xl p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <h1 class="text-xl font-bold text-[#1B365D]">VP A: Data Reconciliation & Integrity</h1>
+        <p class="text-sm text-slate-600 mt-1">
+          Simulated Swedish SMB scenario syncing <strong>Teamtailor</strong>, <strong>Fortnox / Visma</strong>, and <strong>Finance Excel</strong>. All personal data is anonymized.
+        </p>
+      </div>
+      <div class="flex items-center gap-4 shrink-0">
+        <div class="text-right">
+          <div class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Data Readiness Score</div>
+          <div id="readinessScore" class="text-2xl font-bold text-[#4A777A]">78%</div>
+        </div>
+        <div class="w-24 h-2.5 bg-slate-100 rounded-full overflow-hidden">
+          <div id="readinessBar" class="h-full bg-[#4A777A] transition-all duration-500" style="width: 78%;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI Cards: 42 vs 39 vs 45 -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-5">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">HRIS / Teamtailor</div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span class="text-3xl font-bold text-[#1B365D]">42</span>
+          <span class="text-xs text-slate-500">active headcount</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-2">Includes 2 recent offboardings not closed in HR.</p>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-xl p-5">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Payroll (Fortnox / Visma)</div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span class="text-3xl font-bold text-[#1B365D]">39</span>
+          <span class="text-xs text-slate-500">paid employees</span>
+        </div>
+        <p class="text-xs text-amber-700 mt-2">3 records missing or paused in current run.</p>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-xl p-5">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Finance Budget (Excel)</div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span class="text-3xl font-bold text-[#1B365D]">45</span>
+          <span class="text-xs text-slate-500">budgeted FTEs</span>
+        </div>
+        <p class="text-xs text-rose-700 mt-2">Monthly variance: +48 500 SEK unallocated.</p>
+      </div>
+    </section>
+
+    <!-- Main Workspace: Table + Audit Drawer -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Discrepancy Table -->
+      <div class="lg:col-span-2 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
+        <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <h2 class="font-semibold text-[#1B365D]">Detected Discrepancies</h2>
+          <div class="flex flex-wrap gap-2" id="filterBar">
+            <button data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-[#1B365D] text-white cursor-pointer">All</button>
+            <button data-filter="open" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">Open</button>
+            <button data-filter="resolved" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">Resolved</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-3 font-medium">ID (Anon)</th>
+                <th class="px-4 py-3 font-medium">Issue Type</th>
+                <th class="px-4 py-3 font-medium">Sources</th>
+                <th class="px-4 py-3 font-medium">Status</th>
+                <th class="px-4 py-3 font-medium text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Audit Trail Inspector -->
+      <aside class="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between">
+        <div id="auditPanel">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Audit Trail Inspector</div>
+          <h3 id="auditTitle" class="text-base font-bold text-[#1B365D] mt-1">Select a row to inspect</h3>
+          <p id="auditDesc" class="text-sm text-slate-600 mt-2">
+            Click any discrepancy row in the table to view the exact system mismatch, root cause, and recommended action.
+          </p>
+          <div id="auditMeta" class="mt-4 space-y-2 text-xs text-slate-600 hidden">
+            <div class="flex justify-between py-1.5 border-b border-slate-100">
+              <span class="text-slate-400">System A:</span>
+              <span id="metaA" class="font-medium text-[#1B365D]"></span>
+            </div>
+            <div class="flex justify-between py-1.5 border-b border-slate-100">
+              <span class="text-slate-400">System B:</span>
+              <span id="metaB" class="font-medium text-[#1B365D]"></span>
+            </div>
+            <div class="flex justify-between py-1.5 border-b border-slate-100">
+              <span class="text-slate-400">Impact:</span>
+              <span id="metaImpact" class="font-medium text-rose-700"></span>
+            </div>
+          </div>
+        </div>
+        <div id="auditActions" class="mt-6 pt-4 border-t border-slate-100 hidden flex gap-2">
+          <button id="resolveBtn" class="flex-1 py-2 px-3 rounded-lg bg-[#4A777A] hover:bg-[#3d6366] text-white text-xs font-semibold transition cursor-pointer">
+            Mark Resolved
+          </button>
+          <button id="flagBtn" class="py-2 px-3 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer">
+            Flag for HR
+          </button>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Phased Roadmap -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+      <div class="bg-white border-2 border-[#4A777A] rounded-xl p-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase text-[#4A777A]">VP A · Active</span>
+          <span class="px-2 py-0.5 rounded text-[11px] font-medium badge-ok">Live in Pilot</span>
+        </div>
+        <h3 class="font-bold text-[#1B365D] mt-2">Reconciliation & Integrity</h3>
+        <p class="text-xs text-slate-600 mt-1">Single source of truth for headcount, FTE, and monthly payroll variances.</p>
+      </div>
+      <div id="vpBCard" class="bg-slate-50 border border-slate-200 rounded-xl p-4 opacity-75 transition-all">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase text-slate-500">VP B · Next</span>
+          <span id="vpBStatus" class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-200 text-slate-600">Unlocks at 95%</span>
+        </div>
+        <h3 class="font-bold text-slate-700 mt-2">Workforce Intelligence</h3>
+        <p class="text-xs text-slate-500 mt-1">Budget vs. actual tracking and hiring scenario modeling.</p>
+      </div>
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 opacity-75">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase text-slate-500">VP C · Future</span>
+          <span class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-200 text-slate-600">Locked</span>
+        </div>
+        <h3 class="font-bold text-slate-700 mt-2">Compliance & Pay Equity</h3>
+        <p class="text-xs text-slate-500 mt-1">Lönekartläggning & EU Pay Transparency readiness.</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const records = [
+      { id: 'EMP-104', type: 'Missing Leaver', sources: 'HRIS vs Fortnox', status: 'open', impact: '32 000 SEK / mo', a: 'Active in Teamtailor', b: 'Terminated 2026-11-30 in Fortnox', note: 'Employee exited last month but profile was not closed in HRIS.' },
+      { id: 'EMP-118', type: 'Ghost Employee', sources: 'Payroll vs Excel', status: 'open', impact: '16 500 SEK / mo', a: 'Paid in Visma', b: 'Missing from Finance Excel', note: 'Part-time contractor renewed without updating the Finance budget sheet.' },
+      { id: 'EMP-127', type: 'Cost Mismatch', sources: 'Fortnox vs Excel', status: 'open', impact: '4 200 SEK / mo', a: '48 200 SEK gross', b: '44 000 SEK budgeted', note: 'Annual salary review updated in payroll but not synced to Finance.' },
+      { id: 'EMP-132', type: 'ID Mismatch', sources: 'Teamtailor vs Visma', status: 'resolved', impact: '0 SEK', a: 'ID #TT-8841', b: 'ID #VM-8841', note: 'Manual ID prefix mismatch resolved via deterministic mapping rule.' },
+      { id: 'EMP-140', type: 'Unmapped Role', sources: 'HRIS vs Excel', status: 'open', impact: 'Data quality', a: 'Dept: Product Ops', b: 'No cost center in Excel', note: 'New department requires mapping before VP B analytics can run.' }
+    ];
+
+    let currentFilter = 'all';
+    let selectedId = null;
+
+    function updateReadiness() {
+      const resolved = records.filter(r => r.status === 'resolved').length;
+      const score = Math.round(70 + (resolved / records.length) * 30);
+      document.getElementById('readinessScore').textContent = score + '%';
+      document.getElementById('readinessBar').style.width = score + '%';
+
+      const vpBCard = document.getElementById('vpBCard');
+      const vpBStatus = document.getElementById('vpBStatus');
+      if (score >= 95) {
+        vpBCard.classList.remove('opacity-75', 'bg-slate-50');
+        vpBCard.classList.add('bg-white', 'border-[#4A777A]');
+        vpBStatus.textContent = 'Ready to Unlock';
+        vpBStatus.className = 'px-2 py-0.5 rounded text-[11px] font-medium badge-ok';
+      } else {
+        vpBCard.classList.add('opacity-75', 'bg-slate-50');
+        vpBCard.classList.remove('bg-white', 'border-[#4A777A]');
+        vpBStatus.textContent = 'Unlocks at 95%';
+        vpBStatus.className = 'px-2 py-0.5 rounded text-[11px] font-medium bg-slate-200 text-slate-600';
+      }
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = '';
+      const filtered = records.filter(r => currentFilter === 'all' ? true : r.status === currentFilter);
+      filtered.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.className = `hover:bg-slate-50 cursor-pointer transition ${selectedId === r.id ? 'bg-[#4A777A]/5' : ''}`;
+        tr.onclick = () => selectRow(r.id);
+        const badgeClass = r.status === 'resolved' ? 'badge-ok' : (r.status === 'flagged' ? 'badge-warn' : 'badge-err');
+        const label = r.status.charAt(0).toUpperCase() + r.status.slice(1);
+        tr.innerHTML = `
+          <td class="px-4 py-3 font-semibold text-[#1B365D]">${r.id}</td>
+          <td class="px-4 py-3 text-slate-700">${r.type}</td>
+          <td class="px-4 py-3 text-slate-500 text-xs">${r.sources}</td>
+          <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium ${badgeClass}">${label}</span></td>
+          <td class="px-4 py-3 text-right text-xs font-medium text-[#4A777A]">Inspect →</td>
+        `;
+        tbody.appendChild(tr);
+      });
+      updateReadiness();
+    }
+
+    function selectRow(id) {
+      selectedId = id;
+      const r = records.find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('auditTitle').textContent = `${r.id} — ${r.type}`;
+      document.getElementById('auditDesc').textContent = r.note;
+      document.getElementById('metaA').textContent = r.a;
+      document.getElementById('metaB').textContent = r.b;
+      document.getElementById('metaImpact').textContent = r.impact;
+      document.getElementById('auditMeta').classList.remove('hidden');
+      document.getElementById('auditActions').classList.remove('hidden');
+      renderTable();
+    }
+
+    document.getElementById('resolveBtn').onclick = () => {
+      const r = records.find(x => x.id === selectedId);
+      if (r) { r.status = 'resolved'; renderTable(); }
+    };
+    document.getElementById('flagBtn').onclick = () => {
+      const r = records.find(x => x.id === selectedId);
+      if (r) { r.status = 'flagged'; renderTable(); }
+    };
+    document.getElementById('runScanBtn').onclick = () => {
+      const btn = document.getElementById('runScanBtn');
+      btn.textContent = 'Scanning...';
+      btn.disabled = true;
+      setTimeout(() => {
+        btn.textContent = 'Run Reconciliation';
+        btn.disabled = false;
+        selectRow(records[0].id);
+      }, 600);
+    };
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          b.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer';
+        });
+        btn.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-[#1B365D] text-white cursor-pointer';
+        currentFilter = btn.dataset.filter;
+        renderTable();
+      };
+    });
+
+    renderTable();
+  </script>
+</body>
+</html>
